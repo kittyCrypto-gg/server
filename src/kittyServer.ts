@@ -10,6 +10,7 @@ import { TrSites } from "./trustedSites";
 import rateLimiter from "./rateLimiter";
 import RssComment from "./rssComments";
 import { VisitsStore } from "./visits";
+import { CountryGuessStores, registerCountryGuessRoutes } from "./countryGuess";
 import { renderPage } from "./render";
 import Server from "./baseServer";
 import * as types from "./types";
@@ -103,6 +104,15 @@ server.app.set("trust proxy", true)
 server.addPubCorsRte("/visits/log/*", "POST")
 server.addPubCorsRte("/visits/stats/*", "GET")
 helpers.registerAppDiscoveryEndpoint(server)
+server.addPubCorsRte("/guess-your-country/results", ["GET", "POST"])
+server.addPubCorsRte("/guess-your-country/feedback", "POST")
+server.addPubCorsRte("/guess-your-country/feedback/withdraw", "POST")
+const countryGuessStores = new CountryGuessStores(path.resolve(process.cwd(), "data", "guess-your-country"));
+registerCountryGuessRoutes(server.app, countryGuessStores, process.env.GUESS_COUNTRY_EXPORT_TOKEN ?? "");
+const purgeCountryFeedback = () => { void countryGuessStores.purge().catch(() => console.error("Country guess feedback purge failed")); };
+purgeCountryFeedback();
+setInterval(purgeCountryFeedback, 24 * 60 * 60 * 1000).unref();
+
 
 // Session store to track active sessions
 const sessionTokens = new Set<string>();
